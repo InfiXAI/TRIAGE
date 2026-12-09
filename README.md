@@ -16,9 +16,9 @@
 
 ## Highlights
 
-- **Stability** — With TRIAGE, native NVFP4 RL stays stable for 600 steps (Qwen3-4B) and 1,700 steps (Qwen3-30B-A3B), where naive NVFP4 destabilizes at ~300 steps (4B) / ~700 steps (30B-A3B); adding truncated importance sampling (TIS) alone still collapses on 4B and survives on 30B-A3B only at a 9-point accuracy cost.
-- **Efficiency** — NVFP4 execution gives 2.08–2.35× rollout throughput and 1.21–1.33× end-to-end iteration speedup over BF16 on 8×B300; TRIAGE retains 2.27–2.30× rollout while adding only 0.84% median learner-update overhead.
-- **Accuracy** — Matches BF16-level benchmark averages: 58.51 vs. 58.31 on 4B (above BF16) and 70.96 vs. 72.41 on 30B-A3B (−1.45), while NVFP4+TIS drops to 50.77 (4B, collapsed checkpoint) / 63.18 (30B-A3B).
+- **Stability** — With TRIAGE, native NVFP4 RL stays stable for 600 steps (Qwen3-4B) and 1,700 steps (Qwen3-30B-A3B), where naive NVFP4 destabilizes at ~300 steps (4B) / ~700 steps (30B-A3B). With truncated importance sampling (TIS) alone, 4B still collapses and 30B-A3B completes 1,700 steps.
+- **Efficiency** — On 8×B300, optimized NVFP4+TRIAGE reaches 2.33–2.34× rollout throughput and 1.46–1.51× end-to-end speedup over Triton BF16. With the same FlashInfer TRT-LLM MoE backend, the gains are 1.29–1.33× and 1.01–1.11×, respectively. Median paired learner-update overhead is 0.84%.
+- **Accuracy** — Five-task averages are 58.49 vs. 58.26 for 4B and 71.88 vs. 72.25 for 30B-A3B (TRIAGE vs. BF16). NVFP4+TIS reaches 50.76 on 4B and 63.80 on 30B-A3B.
 
 ![TRIAGE overview: directional Gate, bounded Repair, and measured outcomes](assets/figures/triage-overview.png)
 
@@ -26,6 +26,7 @@
 
 ## News
 
+- **[2026/12] v1.0.1** — Paper-aligned loss reduction and launch defaults, with revised benchmarks and ablations.
 - **[2026/09] v1.0.0** — Initial public release of TRIAGE: the policy-loss extension, example launchers, benchmark results, and the mismatch-characterization study.
 
 ## Why TRIAGE
@@ -100,23 +101,21 @@ export MEGATRON_ROOT=/path/to/Megatron-LM
 export MODEL_ROOT=/path/to/models
 export PROMPT_DATA=/path/to/dapo-math-17k.jsonl
 
-bash examples/train_bf16.sh      # 208.2 s/iter, 2,977 tokens/s rollout
-bash examples/train_nvfp4.sh     # 169.4 s/iter, 6,201 tokens/s rollout
-bash examples/train_triage.sh    # 172.1 s/iter, 6,745 tokens/s rollout
+bash examples/train_bf16.sh
+bash examples/train_nvfp4.sh
+bash examples/train_triage.sh
 ```
 
-Wall-clock figures (measured with `MODEL=qwen3-30B-A3B R3=0`; the scripts
-default to Qwen3-4B): Qwen3-30B-A3B-Base, one node with 8×B300, global batch
-256, natural EOS up to 20,480 tokens, mean of ten iterations after two warm-ups,
-R3 capture off. The default scripts save checkpoints and are not the timing
-recipe; the benchmark protocol lives in
+The example scripts save checkpoints. The separate 30B timing protocol,
+including the optimized weight-update configuration, is documented in
 [benchmarks/README.md](benchmarks/README.md). The three scripts share
 [`common.sh`](examples/common.sh); defaults are Qwen3-4B-Base, one node × eight
 GPUs, batch 256, and a 16,384-token response limit. Use `MODEL=qwen3-30B-A3B`
 for MoE; `USE_TIS=1` with `examples/train_nvfp4.sh` gives the NVFP4+TIS baseline
 (it is already the default for `train_triage.sh`); and `START_LOCAL_RAY=1`
 starts a local Ray head. See [docs/TRAINING.md](docs/TRAINING.md) for
-checkpoints, resume, evaluation, and runtime setup.
+checkpoints, resume, evaluation, and runtime setup. The default rollout budget is
+600 for 4B and 1,700 for 30B; override with `NUM_ROLLOUT`.
 
 ### Gate and Repair configuration
 
@@ -126,8 +125,9 @@ in shell.
 
 | Control | Setting | Default / choices |
 |---|---|---|
-| Gate scope | `TRIAGE_GATE_SCOPE` | `whole`; choose `q3` for negative-gap tokens |
-| Repair scope | `TRIAGE_REPAIR_SCOPE` | `whole`, `adv_positive`, `q2`; default `whole` |
+| Gate scope | `TRIAGE_GATE_SCOPE` | Default `q3` for negative-gap tokens; also supports `whole` |
+| Repair scope | `TRIAGE_REPAIR_SCOPE` | `whole`, `adv_positive`, `q2`; default `adv_positive` |
+| Recentering | `TRIAGE_RECENTER_ENABLE` | `0` (off) |
 | Repair strength | `TRIAGE_REPAIR_COEF` | `0.015` |
 | Repair start | `TRIAGE_REPAIR_START_STEP` | `0`, inclusive |
 
@@ -152,7 +152,7 @@ and frozen-threshold use.
 
 *Each removed component degrades stability further: branching from the step-300 TRIAGE checkpoint, removing all three components (naive NVFP4) collapses within the window, while Gate+TIS and TIS survive but sit progressively below full TRIAGE.*
 
-Throughput and full benchmark tables: [benchmarks/README.md](benchmarks/README.md).
+See the [from-base ablations, additional baselines, and full benchmark tables](benchmarks/README.md).
 
 ## Documentation
 
@@ -172,8 +172,7 @@ Throughput and full benchmark tables: [benchmarks/README.md](benchmarks/README.m
 
 Planned, in rough priority order:
 
-- Per-ablation numeric summaries and a standalone final-checkpoint evaluation runner.
-- Per-response weighted-mean normalization alignment (this branch currently uses global weighted-token normalization; see [docs/PAPER_AND_CODE.md](docs/PAPER_AND_CODE.md)).
+- Standalone final-checkpoint evaluation runner.
 - Upstreaming the Slime/SGLang compatibility patches.
 - Reference checkpoints for the reported runs.
 

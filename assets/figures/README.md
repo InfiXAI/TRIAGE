@@ -1,16 +1,18 @@
 # Figure assets
 
-Each figure ships as a vector PDF plus a PNG preview rendered at 2,200 px on the
-longest edge. Markdown pages embed the PNG; grab the PDF when you need a
-resolution-independent copy.
+Use the PDF where available for a vector copy.
 
 ## Top-level figures
 
 | Asset | Files | Shown in |
 |---|---|---|
-| `triage-overview` | `.png` / `.pdf` | README overview |
+| `triage-overview` | `.png` / `.pdf` | Revised Figure 1. The NVFP4-only throughput bar comes from the original timing run. |
 | `training-dynamics` | `.png` / `.pdf` | README results: entropy, reward, and learner–sampler gap over training |
 | `ablation` | `.png` / `.pdf` | README results: Gate/Repair ablations branching from the step-300 checkpoint |
+| `ablation-from-base` | `.png` | Revised Figure 6. 4B ablations from the base model. |
+| `learner-sampler-kl` | `.pdf` | 4B training curves for three learner–sampler KL coefficients. |
+| `qarl-acrl` | `.pdf` | 4B training curves comparing TRIAGE with QaRL and ACRL. |
+| `rl-iteration-breakdown` | `.png` | Revised Figure 11. Natural-generation RL timings by stage and backend. |
 
 ## Characterization (`characterization/`)
 
