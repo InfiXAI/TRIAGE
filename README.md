@@ -26,6 +26,7 @@
 
 ## News
 
+- **[2026/12]** TRIAGE has been accepted at **ICLR 2027**!
 - **[2026/12] v1.0.1** — Paper-aligned loss reduction and launch defaults, with revised benchmarks and ablations.
 - **[2026/09] v1.0.0** — Initial public release of TRIAGE: the policy-loss extension, example launchers, benchmark results, and the mismatch-characterization study.
 
