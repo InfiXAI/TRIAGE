@@ -3,7 +3,8 @@
     "description": "Audited reference values for the results collected in benchmarks/README.md; rendered into its generated block by scripts/render_results.py.",
     "protocols": "benchmarks/README.md",
     "characterization": "docs/CHARACTERIZATION.md",
-    "recorded": "2026-09-24"
+    "recorded": "2026-09-24",
+    "revision": "November 2026 revision and accompanying author responses"
   },
   "benchmark_table": [
     {
@@ -13,11 +14,11 @@
       "scores_pct": {
         "AIME24": 53.89,
         "AIME25": 36.67,
-        "MATH500": 92.65,
-        "AMC23": 88.04,
-        "GSM8K": 90.81
+        "MATH500": 92.53,
+        "AMC23": 87.32,
+        "GSM8K": 90.84
       },
-      "average_pct": 72.41,
+      "average_pct": 72.25,
       "average_source": "benchmarks/README.md, Mathematical reasoning",
       "collapsed": false
     },
@@ -28,11 +29,11 @@
       "scores_pct": {
         "AIME24": 44.44,
         "AIME25": 30.0,
-        "MATH500": 88.8,
-        "AMC23": 77.17,
-        "GSM8K": 88.95
+        "MATH500": 89.07,
+        "AMC23": 76.81,
+        "GSM8K": 89.23
       },
-      "average_pct": 65.87,
+      "average_pct": 65.91,
       "average_source": "benchmarks/README.md, Mathematical reasoning",
       "collapsed": true
     },
@@ -43,11 +44,11 @@
       "scores_pct": {
         "AIME24": 36.11,
         "AIME25": 27.22,
-        "MATH500": 88.3,
-        "AMC23": 69.02,
-        "GSM8K": 95.26
+        "MATH500": 88.43,
+        "AMC23": 72.1,
+        "GSM8K": 95.12
       },
-      "average_pct": 63.18,
+      "average_pct": 63.8,
       "average_source": "benchmarks/README.md, Mathematical reasoning",
       "collapsed": false
     },
@@ -58,11 +59,11 @@
       "scores_pct": {
         "AIME24": 51.67,
         "AIME25": 38.33,
-        "MATH500": 91.6,
-        "AMC23": 77.72,
-        "GSM8K": 95.47
+        "MATH500": 91.73,
+        "AMC23": 82.25,
+        "GSM8K": 95.44
       },
-      "average_pct": 70.96,
+      "average_pct": 71.88,
       "average_source": "benchmarks/README.md, Mathematical reasoning",
       "collapsed": false
     },
@@ -71,13 +72,13 @@
       "setting": "BF16",
       "step": 600,
       "scores_pct": {
-        "AIME24": 24.67,
+        "AIME24": 24.44,
         "AIME25": 23.33,
         "MATH500": 84.1,
         "AMC23": 67.4,
         "GSM8K": 92.04
       },
-      "average_pct": 58.31,
+      "average_pct": 58.26,
       "average_source": "benchmarks/README.md, Mathematical reasoning",
       "collapsed": false
     },
@@ -104,10 +105,10 @@
         "AIME24": 16.11,
         "AIME25": 18.33,
         "MATH500": 80.9,
-        "AMC23": 53.8,
-        "GSM8K": 84.73
+        "AMC23": 53.75,
+        "GSM8K": 84.72
       },
-      "average_pct": 50.77,
+      "average_pct": 50.76,
       "average_source": "benchmarks/README.md, Mathematical reasoning",
       "collapsed": true
     },
@@ -116,13 +117,13 @@
       "setting": "NVFP4+TRIAGE",
       "step": 300,
       "scores_pct": {
-        "AIME24": 19.17,
-        "AIME25": 17.5,
+        "AIME24": 19.44,
+        "AIME25": 17.22,
         "MATH500": 82.0,
         "AMC23": 56.52,
         "GSM8K": 89.99
       },
-      "average_pct": 53.04,
+      "average_pct": 53.03,
       "average_source": "benchmarks/README.md, Mathematical reasoning",
       "collapsed": false
     },
@@ -131,78 +132,83 @@
       "setting": "NVFP4+TRIAGE",
       "step": 600,
       "scores_pct": {
-        "AIME24": 27.33,
+        "AIME24": 27.22,
         "AIME25": 20.0,
         "MATH500": 85.8,
         "AMC23": 67.39,
         "GSM8K": 92.04
       },
-      "average_pct": 58.51,
+      "average_pct": 58.49,
       "average_source": "benchmarks/README.md, Mathematical reasoning",
       "collapsed": false
     }
   ],
   "natural_generation": {
-    "source": "benchmarks/README.md, Natural-generation throughput and iteration time",
     "model": "Qwen3-30B-A3B-Base",
     "hardware": "1 node, 8 B300 GPUs",
     "statistic": "arithmetic mean of 10 measured iterations (2-11), after 2 warmups",
     "max_response_tokens": 20480,
     "r3_capture": false,
-    "bf16_sampler_backend": "triton",
     "excludes": [
       "initialization",
       "evaluation",
       "checkpoint saving"
     ],
+    "source": "November 2026 revision, Tables 2 and 13 and Figure 11",
     "rows": [
       {
         "setting": "BF16",
+        "backend": "Triton",
         "batch": 256,
         "iteration_seconds": 208.2,
         "rollout_tokens_per_second": 2977,
-        "iteration_speedup": 1,
-        "rollout_speedup": 1
+        "rollout_seconds": 115.8,
+        "weight_update_seconds": 14.2
       },
       {
         "setting": "BF16",
+        "backend": "FlashInfer TRT-LLM",
+        "batch": 256,
+        "iteration_seconds": 144.2,
+        "rollout_tokens_per_second": 5389,
+        "rollout_seconds": 54.55,
+        "weight_update_seconds": 14.76
+      },
+      {
+        "setting": "NVFP4+TRIAGE",
+        "backend": "FlashInfer TRT-LLM",
+        "batch": 256,
+        "iteration_seconds": 142.65,
+        "rollout_tokens_per_second": 6974,
+        "rollout_seconds": 40.03,
+        "weight_update_seconds": 22.02
+      },
+      {
+        "setting": "BF16",
+        "backend": "Triton",
         "batch": 512,
-        "iteration_seconds": 254.5,
+        "iteration_seconds": 254.4,
         "rollout_tokens_per_second": 3798,
-        "iteration_speedup": 1,
-        "rollout_speedup": 1
+        "rollout_seconds": 152.1,
+        "weight_update_seconds": 14.0
       },
       {
-        "setting": "NVFP4",
-        "batch": 256,
-        "iteration_seconds": 169.4,
-        "rollout_tokens_per_second": 6201,
-        "iteration_speedup": 1.23,
-        "rollout_speedup": 2.08
-      },
-      {
-        "setting": "NVFP4",
+        "setting": "BF16",
+        "backend": "FlashInfer TRT-LLM",
         "batch": 512,
-        "iteration_seconds": 191.0,
-        "rollout_tokens_per_second": 8942,
-        "iteration_speedup": 1.33,
-        "rollout_speedup": 2.35
+        "iteration_seconds": 187.2,
+        "rollout_tokens_per_second": 6659,
+        "rollout_seconds": 87.18,
+        "weight_update_seconds": 15.15
       },
       {
         "setting": "NVFP4+TRIAGE",
-        "batch": 256,
-        "iteration_seconds": 172.1,
-        "rollout_tokens_per_second": 6745,
-        "iteration_speedup": 1.21,
-        "rollout_speedup": 2.27
-      },
-      {
-        "setting": "NVFP4+TRIAGE",
+        "backend": "FlashInfer TRT-LLM",
         "batch": 512,
-        "iteration_seconds": 195.8,
-        "rollout_tokens_per_second": 8717,
-        "iteration_speedup": 1.3,
-        "rollout_speedup": 2.3
+        "iteration_seconds": 169.03,
+        "rollout_tokens_per_second": 8840,
+        "rollout_seconds": 59.22,
+        "weight_update_seconds": 20.47
       }
     ]
   },
@@ -280,16 +286,122 @@
     ]
   },
   "ablation": {
-    "source": "assets/figures/ablation.png; benchmarks/results/curves/",
+    "source": "November 2026 revision, Table 3 and Figures 5–6",
     "model": "Qwen3-4B-Base",
     "branch_step": 300,
-    "variants": [
-      "TRIAGE",
-      "Gate+TIS",
-      "TIS",
-      "NVFP4"
+    "from_base": [
+      ["TRIAGE", 27.22, 20.0, 85.8, 67.39, 92.04, 58.49],
+      ["Gate+TIS", 13.89, 13.89, 78.9, 52.17, 91.64, 50.1],
+      ["Repair+TIS", 13.33, 10.56, 77.0, 45.65, 90.99, 47.51],
+      ["TIS †", 16.11, 18.33, 80.9, 53.75, 84.72, 50.76]
     ],
-    "quantitative_table": null,
-    "note": "Curves are available; no numeric per-variant summary table is supplied."
+    "from_step_300": [
+      ["TRIAGE", 27.22, 20.0, 85.8, 67.39, 92.04, 58.49],
+      ["Gate+TIS", 20.56, 22.22, 83.2, 55.8, 92.04, 54.76],
+      ["TIS", 24.44, 21.67, 84.5, 56.52, 92.65, 55.96],
+      ["NVFP4", 5.0, 3.33, 58.83, 24.28, 88.79, 36.05]
+    ]
+  },
+  "historical_natural_generation": {
+    "source": "September 2026 submission, Table 2",
+    "model": "Qwen3-30B-A3B-Base",
+    "hardware": "1 node, 8 B300 GPUs",
+    "statistic": "arithmetic mean of 10 measured iterations (2-11), after 2 warmups",
+    "max_response_tokens": 20480,
+    "r3_capture": false,
+    "bf16_sampler_backend": "triton",
+    "excludes": [
+      "initialization",
+      "evaluation",
+      "checkpoint saving"
+    ],
+    "rows": [
+      {
+        "setting": "BF16",
+        "batch": 256,
+        "iteration_seconds": 208.2,
+        "rollout_tokens_per_second": 2977,
+        "iteration_speedup": 1,
+        "rollout_speedup": 1
+      },
+      {
+        "setting": "BF16",
+        "batch": 512,
+        "iteration_seconds": 254.5,
+        "rollout_tokens_per_second": 3798,
+        "iteration_speedup": 1,
+        "rollout_speedup": 1
+      },
+      {
+        "setting": "NVFP4",
+        "batch": 256,
+        "iteration_seconds": 169.4,
+        "rollout_tokens_per_second": 6201,
+        "iteration_speedup": 1.23,
+        "rollout_speedup": 2.08
+      },
+      {
+        "setting": "NVFP4",
+        "batch": 512,
+        "iteration_seconds": 191.0,
+        "rollout_tokens_per_second": 8942,
+        "iteration_speedup": 1.33,
+        "rollout_speedup": 2.35
+      },
+      {
+        "setting": "NVFP4+TRIAGE",
+        "batch": 256,
+        "iteration_seconds": 172.1,
+        "rollout_tokens_per_second": 6745,
+        "iteration_speedup": 1.21,
+        "rollout_speedup": 2.27
+      },
+      {
+        "setting": "NVFP4+TRIAGE",
+        "batch": 512,
+        "iteration_seconds": 195.8,
+        "rollout_tokens_per_second": 8717,
+        "iteration_speedup": 1.3,
+        "rollout_speedup": 2.3
+      }
+    ]
+  },
+  "downstream": {
+    "source": "November 2026 revision, Table 11",
+    "rows": [
+      ["30B-A3B", "BF16", 1700, 35.55, 67.33, 52.95, 78.98, 58.7],
+      ["30B-A3B", "NVFP4", 700, 39.37, 62.76, 54.46, 80.4, 59.25],
+      ["30B-A3B", "NVFP4+TIS", 1700, 40.84, 57.29, 55.98, 82.08, 59.05],
+      ["30B-A3B", "TRIAGE", 1700, 40.66, 67.71, 55.81, 83.71, 61.97],
+      ["4B", "BF16", 600, 24.94, 46.39, 40.32, 73.86, 46.38],
+      ["4B", "NVFP4", 300, 21.07, 46.32, 37.63, 70.81, 43.96],
+      ["4B", "NVFP4+TIS", 300, 22.1, 43.32, 36.45, 67.39, 42.31],
+      ["4B", "TRIAGE", 600, 24.12, 46.34, 40.4, 74.51, 46.34]
+    ]
+  },
+  "learner_sampler_kl": {
+    "source": "November 2026 revision, Table 12 and Figure 10",
+    "rows": [
+      ["TRIAGE", 27.22, 20.0, 85.8, 67.39, 92.04, 58.49],
+      ["TIS+KL (β=0.001)", 25.0, 18.33, 83.44, 60.51, 91.61, 55.78],
+      ["TIS+KL (β=0.01)", 12.78, 18.33, 79.33, 52.9, 90.71, 50.81],
+      ["TIS+KL (β=0.04)", 7.78, 6.11, 71.83, 38.04, 90.13, 42.78]
+    ]
+  },
+  "quantized_rl_baselines": {
+    "source": "November 2026, author response on additional quantized-RL baselines",
+    "rows": [
+      ["QaRL@299", 18.89, 15.0, 80.43, 52.9, 84.49, 50.34],
+      ["QaRL@399", 12.78, 11.11, 77.13, 48.55, 62.9, 42.49],
+      ["ACRL@299", 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    ]
+  },
+  "deployment": {
+    "source": "November 2026, author response on estimated training cost under common NVFP4 inference",
+    "rows": [
+      ["BF16@1500 + NVFP4 PTQ", 45.56, 31.67, 90.57, 78.99, 87.89, 66.94, 106.04],
+      ["BF16@1700 + NVFP4 PTQ", 50.0, 36.67, 92.17, 85.14, 91.39, 71.07, 120.18],
+      ["TRIAGE@1700", 51.67, 38.33, 91.73, 82.25, 95.44, 71.88, 92.46]
+    ]
   }
 }

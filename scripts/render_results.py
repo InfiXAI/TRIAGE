@@ -12,6 +12,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "benchmarks" / "README.md"
 START, END = "<!-- BEGIN GENERATED RESULTS -->", "<!-- END GENERATED RESULTS -->"
+MATH_COLUMNS = ("AIME24", "AIME25", "MATH500", "AMC23", "GSM8K", "Avg.")
+
+
+def score_table(columns, rows, label_columns):
+    header = "| " + " | ".join(columns) + " |\n"
+    alignments = ["---"] * label_columns + ["---:"] * (len(columns) - label_columns)
+    table = header + "| " + " | ".join(alignments) + " |\n"
+    for row in rows:
+        labels = [str(value) for value in row[:label_columns]]
+        values = [f"{value:.2f}" for value in row[label_columns:]]
+        table += "| " + " | ".join(labels + values) + " |\n"
+    return table
 
 
 def results():
@@ -37,17 +49,68 @@ def results():
     text += (f"{natgen['model']} on {natgen['hardware']}, natural EOS up to "
              f"{natgen['max_response_tokens']:,} tokens. {natgen['statistic'].capitalize()}, "
              f"with R3 capture off. Excluded: {', '.join(natgen['excludes'])}. "
-             "Parentheses show speedups over BF16.\n\n")
-    text += "| Setting | Batch | Iteration (s) ↓ | Rollout (tokens/s) ↑ |\n|---|---:|---:|---:|\n"
+             "Parentheses show speedups over Triton BF16 at the same batch size.\n\n")
+    triton = {row["batch"]: row for row in natgen["rows"] if row["backend"] == "Triton"}
+    flashinfer_bf16 = {
+        row["batch"]: row for row in natgen["rows"]
+        if row["setting"] == "BF16" and row["backend"] == "FlashInfer TRT-LLM"
+    }
+    text += ("| Setting | MoE backend | Batch | Iteration (s) ↓ | Rollout (tokens/s) ↑ |\n"
+             "|---|---|---:|---:|---:|\n")
     for row in natgen["rows"]:
-        text += (f"| {row['setting']} | {row['batch']} | {row['iteration_seconds']:.1f} "
-                 f"({row['iteration_speedup']:.2f}×) | {row['rollout_tokens_per_second']:,} "
-                 f"({row['rollout_speedup']:.2f}×) |\n")
+        baseline = triton[row["batch"]]
+        seconds = row["iteration_seconds"]
+        tps = row["rollout_tokens_per_second"]
+        text += (f"| {row['setting']} | {row['backend']} | {row['batch']} | {seconds:.2f} "
+                 f"({baseline['iteration_seconds'] / seconds:.2f}×) | {tps:,} "
+                 f"({tps / baseline['rollout_tokens_per_second']:.2f}×) |\n")
+
+    text += ("\n**Shared FlashInfer TRT-LLM backend**\n\n"
+             "| Batch | Iteration speedup | Rollout speedup | NVFP4 weight update (s) | Share of iteration |\n"
+             "|---:|---:|---:|---:|---:|\n")
+    for row in natgen["rows"]:
+        if row["setting"] == "NVFP4+TRIAGE":
+            baseline = flashinfer_bf16[row["batch"]]
+            seconds = row["iteration_seconds"]
+            update = row["weight_update_seconds"]
+            text += (f"| {row['batch']} | {baseline['iteration_seconds'] / seconds:.2f}× "
+                     f"| {row['rollout_tokens_per_second'] / baseline['rollout_tokens_per_second']:.2f}× "
+                     f"| {update:.2f} | {update / seconds:.2%} |\n")
     text += (f"\nA separate fixed-workload measurement isolates the TRIAGE learner-update cost: "
              f"**{overhead['percent']}% median overhead (+{overhead['absolute_seconds']} s)** from "
              f"{overhead['pairs']} paired repetitions of one frozen batch on "
              f"{overhead['hardware']}, gating and Repair off versus on. This learner measurement "
              "is separate from the natural-generation iteration timing above.\n")
+
+    math_columns = ("Setting", *MATH_COLUMNS)
+    text += "\n### 4B component ablations\n\nScores are percentages.\n\n"
+    text += "**From the base checkpoint**\n\n"
+    text += score_table(math_columns, data["ablation"]["from_base"], 1)
+    text += "\n**Branched from full TRIAGE at step 300**\n\n"
+    text += score_table(math_columns, data["ablation"]["from_step_300"], 1)
+
+    text += "\n### Additional downstream benchmarks\n\nScores are percentages.\n\n"
+    downstream_columns = ("Model", "Setting", "Step", "LiveCodeBench", "OlympiadBench",
+                          "GPQA-Diamond", "MMLU", "Avg.")
+    text += score_table(downstream_columns, data["downstream"]["rows"], 3)
+
+    text += "\n### 4B learner–sampler KL and quantized-RL baselines\n\nScores are percentages.\n\n"
+    text += score_table(math_columns, [
+        *data["learner_sampler_kl"]["rows"], *data["quantized_rl_baselines"]["rows"],
+    ], 1)
+
+    text += ("\n### 30B evaluation under common NVFP4 inference\n\n"
+             "Scores are percentages. Training hours are estimates based on the original "
+             "batch-512 iteration times, excluding initialization, evaluation, and checkpoint saving.\n\n")
+    text += score_table((*math_columns, "Est. training (h)"), data["deployment"]["rows"], 1)
+
+    text += ("\n### Original natural-generation timing\n\n"
+             "September 2026 timing before the revised weight-update measurements. "
+             "The deployment cost estimates above use the batch-512 BF16 and TRIAGE rows.\n\n"
+             "| Setting | Batch | Iteration (s) ↓ | Rollout (tokens/s) ↑ |\n|---|---:|---:|---:|\n")
+    for row in data["historical_natural_generation"]["rows"]:
+        text += (f"| {row['setting']} | {row['batch']} | {row['iteration_seconds']:.1f} "
+                 f"| {row['rollout_tokens_per_second']:,} |\n")
     return text
 
 

@@ -16,9 +16,9 @@
 
 ## 亮点
 
-- **稳定性** — 配合 TRIAGE，原生 NVFP4 RL 在 Qwen3-4B 上稳定训练 600 步、在 Qwen3-30B-A3B 上稳定训练 1,700 步；朴素 NVFP4 约在 300 步（4B）/ 700 步（30B-A3B）失稳；仅加截断重要性采样（TIS）在 4B 上仍会崩溃，在 30B-A3B 上虽能存活但付出约 9 个点的精度代价。
-- **效率** — NVFP4 执行在 8×B300 上相对 BF16 取得 2.08–2.35× rollout 吞吐、1.21–1.33× 端到端迭代加速；TRIAGE 保留 2.27–2.30× 的 rollout 吞吐，learner 更新开销中位数仅 0.84%。
-- **精度** — 达到 BF16 水平的 benchmark 平均分：4B 上 58.51 对 58.31（高于 BF16），30B-A3B 上 70.96 对 72.41（−1.45）；而 NVFP4+TIS 降至 50.77（4B，崩溃前的 checkpoint）/ 63.18（30B-A3B）。
+- **稳定性** — 配合 TRIAGE，原生 NVFP4 RL 在 Qwen3-4B 上稳定训练 600 步、在 Qwen3-30B-A3B 上稳定训练 1,700 步；朴素 NVFP4 约在 300 步（4B）/ 700 步（30B-A3B）失稳。仅加截断重要性采样（TIS）时，4B 仍会崩溃，30B-A3B 可完成 1,700 步。
+- **效率** — 在 8×B300 上，优化后的 NVFP4+TRIAGE 相对 Triton BF16 达到 2.33–2.34× rollout 吞吐和 1.46–1.51× 端到端加速。两者同用 FlashInfer TRT-LLM MoE 后端时，分别为 1.29–1.33× 和 1.01–1.11×。learner 更新配对测量的开销中位数为 0.84%。
+- **精度** — 五任务均分在 4B 上为 58.49 对 58.26，在 30B-A3B 上为 71.88 对 72.25（TRIAGE 对 BF16）。NVFP4+TIS 在两个模型上分别为 50.76 和 63.80。
 
 ![TRIAGE 总览：方向性 Gate、有界 Repair 与实测结果](assets/figures/triage-overview.png)
 
@@ -26,6 +26,8 @@
 
 ## 动态
 
+- **[2026/12]** TRIAGE 已被 **ICLR 2027** 录用！
+- **[2026/12] v1.0.1** — 对齐论文中的 loss reduction 和启动默认值，更新评测与消融。
 - **[2026/09] v1.0.0** — TRIAGE 首次公开发布：策略损失扩展、示例启动脚本、benchmark 结果与失配表征研究。
 
 ## 为什么需要 TRIAGE
@@ -99,21 +101,19 @@ export MEGATRON_ROOT=/path/to/Megatron-LM
 export MODEL_ROOT=/path/to/models
 export PROMPT_DATA=/path/to/dapo-math-17k.jsonl
 
-bash examples/train_bf16.sh      # 208.2 秒/迭代，rollout 2,977 tokens/s
-bash examples/train_nvfp4.sh     # 169.4 秒/迭代，rollout 6,201 tokens/s
-bash examples/train_triage.sh    # 172.1 秒/迭代，rollout 6,745 tokens/s
+bash examples/train_bf16.sh
+bash examples/train_nvfp4.sh
+bash examples/train_triage.sh
 ```
 
-耗时数据（以 `MODEL=qwen3-30B-A3B R3=0` 测得；脚本默认为 Qwen3-4B）：
-Qwen3-30B-A3B-Base，单节点 8×B300，global batch 256，自然 EOS、最长
-20,480 token，预热 2 次后取 10 次均值，关闭 R3 capture。默认脚本会保存
-checkpoint，并非计时配方；benchmark 口径见
+示例脚本会保存 checkpoint。30B 的计时协议和优化后的权重更新配置见
 [benchmarks/README.md](benchmarks/README.md)。三个脚本共用
 [`common.sh`](examples/common.sh)，默认 Qwen3-4B-Base、单节点八卡、
 batch 256、最大回答长度 16,384。`MODEL=qwen3-30B-A3B` 选择 MoE；
 `USE_TIS=1` 配合 `examples/train_nvfp4.sh` 即为 NVFP4+TIS baseline
 （`train_triage.sh` 已默认开启）；`START_LOCAL_RAY=1` 启动本地 Ray head。
 checkpoint、续训、评估与运行时配置见 [docs/TRAINING.md](docs/TRAINING.md)。
+默认 rollout 预算为 4B 600 步、30B 1,700 步，可通过 `NUM_ROLLOUT` 覆盖。
 
 ### Gate 与 Repair 配置
 
@@ -122,8 +122,9 @@ checkpoint、续训、评估与运行时配置见 [docs/TRAINING.md](docs/TRAINI
 
 | 控制项 | 参数 | 默认值／可选值 |
 |---|---|---|
-| Gate 范围 | `TRIAGE_GATE_SCOPE` | 默认 `whole`；`q3` 仅选择负 gap token |
-| Repair 范围 | `TRIAGE_REPAIR_SCOPE` | `whole`、`adv_positive`、`q2`，默认 `whole` |
+| Gate 范围 | `TRIAGE_GATE_SCOPE` | 默认 `q3`，仅选择负 gap token；也支持 `whole` |
+| Repair 范围 | `TRIAGE_REPAIR_SCOPE` | `whole`、`adv_positive`、`q2`，默认 `adv_positive` |
+| Recentering | `TRIAGE_RECENTER_ENABLE` | `0`（关闭） |
 | Repair 强度 | `TRIAGE_REPAIR_COEF` | `0.015` |
 | Repair 起始步 | `TRIAGE_REPAIR_START_STEP` | `0`，包含边界 |
 
@@ -167,8 +168,7 @@ TRIAGE_CALIBRATION_PATH=/shared/calibration/gate.json bash examples/train_triage
 
 按大致优先级规划：
 
-- 逐项消融的数值汇总，以及独立的 final-checkpoint 评估入口。
-- 按 response 加权均值归一化的对齐（本分支当前使用全局 weighted-token 归一化，见 [docs/PAPER_AND_CODE.md](docs/PAPER_AND_CODE.md)）。
+- 独立的 final-checkpoint 评估入口。
 - 将 Slime/SGLang 兼容性补丁上游化。
 - 发布报告运行的参考 checkpoint。
 

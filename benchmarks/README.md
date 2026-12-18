@@ -21,32 +21,113 @@ Independent final-checkpoint evaluation: six sampled responses per problem, temp
 
 | Model | Setting | Step | AIME24 | AIME25 | MATH500 | AMC23 | GSM8K | Avg. |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| 30B-A3B | BF16 | 1700 | 53.89% | 36.67% | 92.65% | 88.04% | 90.81% | 72.41% |
-| 30B-A3B | NVFP4 † | 700 | 44.44% | 30.00% | 88.80% | 77.17% | 88.95% | 65.87% |
-| 30B-A3B | NVFP4+TIS | 1700 | 36.11% | 27.22% | 88.30% | 69.02% | 95.26% | 63.18% |
-| 30B-A3B | NVFP4+TRIAGE | 1700 | 51.67% | 38.33% | 91.60% | 77.72% | 95.47% | 70.96% |
-| 4B | BF16 | 600 | 24.67% | 23.33% | 84.10% | 67.40% | 92.04% | 58.31% |
+| 30B-A3B | BF16 | 1700 | 53.89% | 36.67% | 92.53% | 87.32% | 90.84% | 72.25% |
+| 30B-A3B | NVFP4 † | 700 | 44.44% | 30.00% | 89.07% | 76.81% | 89.23% | 65.91% |
+| 30B-A3B | NVFP4+TIS | 1700 | 36.11% | 27.22% | 88.43% | 72.10% | 95.12% | 63.80% |
+| 30B-A3B | NVFP4+TRIAGE | 1700 | 51.67% | 38.33% | 91.73% | 82.25% | 95.44% | 71.88% |
+| 4B | BF16 | 600 | 24.44% | 23.33% | 84.10% | 67.40% | 92.04% | 58.26% |
 | 4B | NVFP4 † | 300 | 8.33% | 8.33% | 78.40% | 50.00% | 90.45% | 47.10% |
-| 4B | NVFP4+TIS † | 300 | 16.11% | 18.33% | 80.90% | 53.80% | 84.73% | 50.77% |
-| 4B | NVFP4+TRIAGE | 300 | 19.17% | 17.50% | 82.00% | 56.52% | 89.99% | 53.04% |
-| 4B | NVFP4+TRIAGE | 600 | 27.33% | 20.00% | 85.80% | 67.39% | 92.04% | 58.51% |
+| 4B | NVFP4+TIS † | 300 | 16.11% | 18.33% | 80.90% | 53.75% | 84.72% | 50.76% |
+| 4B | NVFP4+TRIAGE | 300 | 19.44% | 17.22% | 82.00% | 56.52% | 89.99% | 53.03% |
+| 4B | NVFP4+TRIAGE | 600 | 27.22% | 20.00% | 85.80% | 67.39% | 92.04% | 58.49% |
 
 † Runs collapsed before the planned horizon; the evaluated checkpoint is the last one saved before collapse.
 
 ### Natural-generation throughput and iteration time
 
-Qwen3-30B-A3B-Base on 1 node, 8 B300 GPUs, natural EOS up to 20,480 tokens. Arithmetic mean of 10 measured iterations (2-11), after 2 warmups, with R3 capture off. Excluded: initialization, evaluation, checkpoint saving. Parentheses show speedups over BF16.
+Qwen3-30B-A3B-Base on 1 node, 8 B300 GPUs, natural EOS up to 20,480 tokens. Arithmetic mean of 10 measured iterations (2-11), after 2 warmups, with R3 capture off. Excluded: initialization, evaluation, checkpoint saving. Parentheses show speedups over Triton BF16 at the same batch size.
+
+| Setting | MoE backend | Batch | Iteration (s) ↓ | Rollout (tokens/s) ↑ |
+|---|---|---:|---:|---:|
+| BF16 | Triton | 256 | 208.20 (1.00×) | 2,977 (1.00×) |
+| BF16 | FlashInfer TRT-LLM | 256 | 144.20 (1.44×) | 5,389 (1.81×) |
+| NVFP4+TRIAGE | FlashInfer TRT-LLM | 256 | 142.65 (1.46×) | 6,974 (2.34×) |
+| BF16 | Triton | 512 | 254.40 (1.00×) | 3,798 (1.00×) |
+| BF16 | FlashInfer TRT-LLM | 512 | 187.20 (1.36×) | 6,659 (1.75×) |
+| NVFP4+TRIAGE | FlashInfer TRT-LLM | 512 | 169.03 (1.51×) | 8,840 (2.33×) |
+
+**Shared FlashInfer TRT-LLM backend**
+
+| Batch | Iteration speedup | Rollout speedup | NVFP4 weight update (s) | Share of iteration |
+|---:|---:|---:|---:|---:|
+| 256 | 1.01× | 1.29× | 22.02 | 15.44% |
+| 512 | 1.11× | 1.33× | 20.47 | 12.11% |
+
+A separate fixed-workload measurement isolates the TRIAGE learner-update cost: **0.84% median overhead (+0.225 s)** from 5 paired repetitions of one frozen batch on 8 B300 GPUs, gating and Repair off versus on. This learner measurement is separate from the natural-generation iteration timing above.
+
+### 4B component ablations
+
+Scores are percentages.
+
+**From the base checkpoint**
+
+| Setting | AIME24 | AIME25 | MATH500 | AMC23 | GSM8K | Avg. |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TRIAGE | 27.22 | 20.00 | 85.80 | 67.39 | 92.04 | 58.49 |
+| Gate+TIS | 13.89 | 13.89 | 78.90 | 52.17 | 91.64 | 50.10 |
+| Repair+TIS | 13.33 | 10.56 | 77.00 | 45.65 | 90.99 | 47.51 |
+| TIS † | 16.11 | 18.33 | 80.90 | 53.75 | 84.72 | 50.76 |
+
+**Branched from full TRIAGE at step 300**
+
+| Setting | AIME24 | AIME25 | MATH500 | AMC23 | GSM8K | Avg. |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TRIAGE | 27.22 | 20.00 | 85.80 | 67.39 | 92.04 | 58.49 |
+| Gate+TIS | 20.56 | 22.22 | 83.20 | 55.80 | 92.04 | 54.76 |
+| TIS | 24.44 | 21.67 | 84.50 | 56.52 | 92.65 | 55.96 |
+| NVFP4 | 5.00 | 3.33 | 58.83 | 24.28 | 88.79 | 36.05 |
+
+### Additional downstream benchmarks
+
+Scores are percentages.
+
+| Model | Setting | Step | LiveCodeBench | OlympiadBench | GPQA-Diamond | MMLU | Avg. |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 30B-A3B | BF16 | 1700 | 35.55 | 67.33 | 52.95 | 78.98 | 58.70 |
+| 30B-A3B | NVFP4 | 700 | 39.37 | 62.76 | 54.46 | 80.40 | 59.25 |
+| 30B-A3B | NVFP4+TIS | 1700 | 40.84 | 57.29 | 55.98 | 82.08 | 59.05 |
+| 30B-A3B | TRIAGE | 1700 | 40.66 | 67.71 | 55.81 | 83.71 | 61.97 |
+| 4B | BF16 | 600 | 24.94 | 46.39 | 40.32 | 73.86 | 46.38 |
+| 4B | NVFP4 | 300 | 21.07 | 46.32 | 37.63 | 70.81 | 43.96 |
+| 4B | NVFP4+TIS | 300 | 22.10 | 43.32 | 36.45 | 67.39 | 42.31 |
+| 4B | TRIAGE | 600 | 24.12 | 46.34 | 40.40 | 74.51 | 46.34 |
+
+### 4B learner–sampler KL and quantized-RL baselines
+
+Scores are percentages.
+
+| Setting | AIME24 | AIME25 | MATH500 | AMC23 | GSM8K | Avg. |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TRIAGE | 27.22 | 20.00 | 85.80 | 67.39 | 92.04 | 58.49 |
+| TIS+KL (β=0.001) | 25.00 | 18.33 | 83.44 | 60.51 | 91.61 | 55.78 |
+| TIS+KL (β=0.01) | 12.78 | 18.33 | 79.33 | 52.90 | 90.71 | 50.81 |
+| TIS+KL (β=0.04) | 7.78 | 6.11 | 71.83 | 38.04 | 90.13 | 42.78 |
+| QaRL@299 | 18.89 | 15.00 | 80.43 | 52.90 | 84.49 | 50.34 |
+| QaRL@399 | 12.78 | 11.11 | 77.13 | 48.55 | 62.90 | 42.49 |
+| ACRL@299 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+
+### 30B evaluation under common NVFP4 inference
+
+Scores are percentages. Training hours are estimates based on the original batch-512 iteration times, excluding initialization, evaluation, and checkpoint saving.
+
+| Setting | AIME24 | AIME25 | MATH500 | AMC23 | GSM8K | Avg. | Est. training (h) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| BF16@1500 + NVFP4 PTQ | 45.56 | 31.67 | 90.57 | 78.99 | 87.89 | 66.94 | 106.04 |
+| BF16@1700 + NVFP4 PTQ | 50.00 | 36.67 | 92.17 | 85.14 | 91.39 | 71.07 | 120.18 |
+| TRIAGE@1700 | 51.67 | 38.33 | 91.73 | 82.25 | 95.44 | 71.88 | 92.46 |
+
+### Original natural-generation timing
+
+September 2026 timing before the revised weight-update measurements. The deployment cost estimates above use the batch-512 BF16 and TRIAGE rows.
 
 | Setting | Batch | Iteration (s) ↓ | Rollout (tokens/s) ↑ |
 |---|---:|---:|---:|
-| BF16 | 256 | 208.2 (1.00×) | 2,977 (1.00×) |
-| BF16 | 512 | 254.5 (1.00×) | 3,798 (1.00×) |
-| NVFP4 | 256 | 169.4 (1.23×) | 6,201 (2.08×) |
-| NVFP4 | 512 | 191.0 (1.33×) | 8,942 (2.35×) |
-| NVFP4+TRIAGE | 256 | 172.1 (1.21×) | 6,745 (2.27×) |
-| NVFP4+TRIAGE | 512 | 195.8 (1.30×) | 8,717 (2.30×) |
-
-A separate fixed-workload measurement isolates the TRIAGE learner-update cost: **0.84% median overhead (+0.225 s)** from 5 paired repetitions of one frozen batch on 8 B300 GPUs, gating and Repair off versus on. This learner measurement is separate from the natural-generation iteration timing above.
+| BF16 | 256 | 208.2 | 2,977 |
+| BF16 | 512 | 254.5 | 3,798 |
+| NVFP4 | 256 | 169.4 | 6,201 |
+| NVFP4 | 512 | 191.0 | 8,942 |
+| NVFP4+TRIAGE | 256 | 172.1 | 6,745 |
+| NVFP4+TRIAGE | 512 | 195.8 | 8,717 |
 
 <!-- END GENERATED RESULTS -->
 
@@ -59,24 +140,45 @@ top-p 1.0, top-k −1, min-p 0, with thinking enabled and a maximum output lengt
 of 20,480 tokens. The primary metric is mean sample accuracy, i.e.
 sample-averaged pass@1 under repeated stochastic decoding. Runs that collapsed
 before the planned horizon are evaluated at the last checkpoint saved before
-collapse and are marked with †.
+collapse and are marked with †. The 30B MATH-500, AMC23, and GSM8K scores
+use the corrected six-sample evaluation from the November revision.
+
+The additional downstream benchmarks use six samples per question and a
+16,384-token BF16 SGLang evaluation limit. MMLU uses five fixed examples
+per subject. The other tasks are zero-shot: LiveCodeBench code-generation-lite
+v6 (1,055 problems), OlympiadBench English text-only competition mathematics
+(674 problems), and GPQA-Diamond (198 questions).
 
 ## Natural-generation RL protocol
 
-The natural-generation table measures Qwen3-30B-A3B-Base on one node with
+The natural-generation tables measure Qwen3-30B-A3B-Base on one node with
 8 B300 GPUs, Slime with colocated Megatron/SGLang, TP/PP/CP=1, EP=8, ETP=1.
 Sixteen responses are sampled per prompt, so global batch 256/512 means 16/32
-prompts. Each run starts from the base checkpoint on DAPO-Math-17K with seed 42,
-the same input order, natural EOS, and a 20,480-token completion limit. Two
-iterations are warm-up; ten iterations (2–11) are averaged. Initialization,
-evaluation, and checkpoint saving are excluded. BF16 uses the Triton sampler
-backend; R3 capture and reference-policy KL evaluation are disabled.
+prompts. Runs start from the base checkpoint on DAPO-Math-17K, with rollout
+seed 42, natural EOS, and a 20,480-token completion limit. The optimized runs
+use learner seed 1234. Two warm-up iterations precede ten measured iterations
+(2–11). Initialization, evaluation, and checkpoint saving are excluded. R3
+capture and reference-policy KL evaluation are disabled. The shared-backend
+BF16 runs use FlashInfer TRT-LLM with the SGLang weight-reload
+[fix](https://github.com/sgl-project/sglang/pull/33743).
 
 Rollout throughput is the arithmetic mean of each iteration's **actual generated
 completion tokens / rollout seconds**, not total tokens divided by total time.
 Iteration wall time includes rollout, learner update, weight conversion and
 synchronization, and orchestration. Natural output lengths vary across precision
-settings, so this is not a fixed-output kernel-speed comparison.
+settings. The fixed-output sampler results below use separate workloads.
+
+The optimized weight-update path batches same-shaped expert weights with
+rtn_fp4_group_tensor_global and overlaps preparing the next 2 GiB bucket
+with transfer and loading of the previous bucket. The grouped quantizer is
+described in [Slime PR #15](https://github.com/fy1214/slime/pull/15). The
+measurement also used a separate single-node tensor pipeline overlay.
+
+![Runtime composition for both batch sizes](../assets/figures/rl-iteration-breakdown.png)
+
+The seven stages are rollout, offload/sleep, learner wake, log probabilities,
+actor training, weight update, and other time. The Triton batch-256 stage sum
+exceeds its reported total by 0.21 s.
 
 ## Paired learner overhead
 
@@ -99,9 +201,8 @@ matched-memory test.
 | BF16 | 0.95 | 15,470.01 | 15,447.56–15,509.83 | 5 |
 | NVFP4 | 0.90 | 18,175.67 | 18,126.37–18,195.69 | 5 |
 
-The ratio is **1.175×** (17.5% higher sampler throughput). It is distinct from
-the 2.35× natural-generation rollout result above (the NVFP4 batch-512 row):
-fixed output length, one GPU, and no learner. Runtime for these measurements:
+The ratio is **1.175×** (17.5% higher sampler throughput) for fixed output
+length, one GPU, and no learner. Runtime for these measurements:
 PyTorch 2.9.1+cu130, SGLang 0.5.10, FlashInfer 0.6.12, and sglang-kernel
 0.4.1+cu130.
 
@@ -216,12 +317,26 @@ headline claims and are kept here deliberately:
 - [docs/GALLERY.md](../docs/GALLERY.md) indexes representative advantage×gap
   heatmap panels.
 
-## Planned measurements
+## Ablation and baseline curves
 
-- **Per-ablation numeric table.** The step-300 ablation continuations are
-  currently published as a figure
-  ([assets/figures/ablation.png](../assets/figures/ablation.png)); a numeric
-  per-variant summary table is planned.
+- 4B ablations [from the base checkpoint](../assets/figures/ablation-from-base.png)
+  and [branched at step 300](../assets/figures/ablation.png).
+- 4B [learner–sampler KL](../assets/figures/learner-sampler-kl.pdf) and
+  [QaRL/ACRL](../assets/figures/qarl-acrl.pdf) curves. See the
+  [baseline callbacks and settings](../examples/baselines/README.md).
+
+## 4B development comparisons
+
+| Setting | Comparison | Result |
+|---|---|---|
+| Gate segment length | 64 vs. 128, tail-count threshold 2 | Online accuracy 12.50% vs. 13.33% |
+| Gate tail-count threshold | 2 vs. 4, segment length 128 | Mean raw reward 0.419 vs. 0.095 over updates 525–549 |
+| Positive-advantage Repair coefficient | 0.015 vs. 0.03, both resumed after update index 299 | Online accuracy 21.67% vs. 20.00% at index 599 |
+
+These development runs used constant learning rate over a 600-update
+horizon. The final configuration was selected on 4B and reused on 30B.
+
+## Planned measurements
 - **Distributable evaluation runner.** A runnable final-checkpoint evaluation
   covering all five benchmarks under the protocol above is planned.
 - **Pinned timing launcher.** A timing-run launcher pinned to the measured
